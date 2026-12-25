@@ -1,0 +1,1673 @@
+const HTML = String.raw\`\<!DOCTYPE html>\
+\<html lang="ar" dir="rtl">\
+\<head>\
+\<meta charset="UTF-8">\
+\<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">\
+\<title>Go To The Adventure\</title>\
+\<style>\
+\*{box-sizing:border-box}\
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#a8cfe0;font-family:Arial,sans-serif}\
+canvas{display:block}\
+\#ui{position:fixed;inset:0;pointer-events:none;color:white}\
+\#title{position:absolute;top:15px;left:15px;background:#172b26dd;padding:12px 18px;border-radius:10px;font-weight:bold}\
+\#hint{position:absolute;top:68px;left:15px;background:#172b26cc;padding:9px 12px;border-radius:9px;font-size:12px;max-width:390px;line-height:1.7}\
+\#status{position:absolute;top:15px;right:15px;background:#172b26cc;padding:9px 13px;border-radius:9px;font-size:12px;max-width:260px}\
+\#settingsButton{position:absolute;top:60px;right:15px;background:#172b26ef;color:white;border:1px solid #ffffff77;border-radius:9px;padding:10px 14px;font-weight:bold;pointer-events:auto;cursor:pointer}\
+\#joy{position:absolute;bottom:22px;right:22px;width:130px;height:130px;border-radius:50%;background:#172b2677;border:2px solid #ffffff77;pointer-events:auto;touch-action:none}\
+\#stick{position:absolute;width:52px;height:52px;left:37px;top:37px;border-radius:50%;background:#ffffffcc}\
+\#mobileActions{position:absolute;bottom:22px;left:18px;display:flex;gap:10px;align-items:flex-end;pointer-events:auto}\
+.action{width:64px;height:64px;border-radius:50%;border:2px solid #ffffffaa;color:white;background:#172b26cc;font-weight:bold;font-size:13px;touch-action:none;user-select:none}\
+.action.jump{width:72px;height:72px;font-size:25px}\
+.action.active{background:#a64c22}\
+\#loading{position:absolute;inset:0;display:grid;place-items:center;background:#172b26;color:white;font-size:22px;z-index:20;text-align:center;padding:20px}\
+\#settingsOverlay{position:fixed;inset:0;background:#07110edb;z-index:30;display:none;place-items:center;padding:14px;pointer-events:auto}\
+\#settingsPanel{width:min(760px,100%);max-height:92vh;overflow:auto;background:#172b26;color:#fff;border:1px solid #ffffff33;border-radius:16px;padding:18px;box-shadow:0 18px 65px #0009;direction:rtl}\
+.settingsHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}\
+.settingsHead h2{font-size:20px;margin:0}\
+.settingsClose,.settingsBtn{border:1px solid #ffffff44;border-radius:9px;padding:9px 13px;color:#fff;background:#29453a;cursor:pointer}\
+.settingsIntro{font-size:13px;line-height:1.8;color:#d2e0d9;background:#ffffff0b;border-radius:10px;padding:10px;margin-bottom:12px}\
+.settingsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}\
+.settingCard{background:#ffffff0b;border:1px solid #ffffff18;border-radius:10px;padding:10px;min-width:0}\
+.settingCard label{display:block;font-size:13px;margin-bottom:7px}\
+.settingCard select{width:100%;background:#0c1914;color:white;border:1px solid #ffffff33;border-radius:8px;padding:9px;outline:none}\
+.rangeRow{display:flex;align-items:center;gap:10px}\
+.rangeRow input{width:100%;accent-color:#58bd82}\
+.rangeValue{min-width:42px;text-align:left;font-variant-numeric:tabular-nums}\
+\#bindingList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}\
+.settingsActions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}\
+.settingsBtn.primary{background:#17683d}\
+.settingsBtn.secondary{background:#32443c}\
+.settingsFoot{font-size:11px;color:#b9c9c1;line-height:1.7;margin-top:12px}\
+@media(max-width:560px){\
+&#x20; \#hint{max-width:calc(100% - 30px);font-size:11px;top:62px}\
+&#x20; \#settingsButton{top:112px}\
+&#x20; \#status{top:15px;max-width:190px;font-size:10px}\
+&#x20; \#bindingList,.settingsGrid{grid-template-columns:1fr}\
+&#x20; \#settingsPanel{padding:13px}\
+&#x20; \#joy{width:116px;height:116px}\
+&#x20; \#stick{left:32px;top:32px}\
+&#x20; \#mobileActions{gap:6px;left:8px}\
+&#x20; .action{width:55px;height:55px}\
+&#x20; .action.jump{width:62px;height:62px}\
+}\
+\</style>\
+\</head>\
+\<body>\
+\
+\<div id="loading">جاري تحميل الشخصية الجديدة...\</div>\
+\
+\<div id="ui">\
+&#x20; \<div id="title">GO TO THE ADVENTURE\</div>\
+&#x20; \<div id="hint">WASD للحركة • R للجري • C للانحناء • SPACE للقفز • SHIFT للحماية • Q للطاقة\</div>\
+&#x20; \<div id="status">وحدة التحكم: غير متصلة\</div>\
+&#x20; \<button id="settingsButton" type="button">⚙ إعدادات التحكم\</button>\
+&#x20; \<div id="joy">\<div id="stick">\</div>\</div>\
+&#x20; \<div id="mobileActions">\
+&#x20;   \<button class="action" id="energyButton" type="button">طاقة\</button>\
+&#x20;   \<button class="action" id="protectButton" type="button">حماية\</button>\
+&#x20;   \<button class="action jump" id="jumpButton" type="button">↑\</button>\
+&#x20; \</div>\
+\</div>\
+\
+\<div id="settingsOverlay" aria-hidden="true">\
+&#x20; \<section id="settingsPanel" role="dialog" aria-modal="true" aria-label="إعدادات التحكم">\
+&#x20;   \<div class="settingsHead">\
+&#x20;     \<h2>إعدادات دراع PlayStation\</h2>\
+&#x20;     \<button class="settingsClose" id="settingsClose" type="button">إغلاق ✕\</button>\
+&#x20;   \</div>\
+&#x20;   \<div class="settingsIntro">\
+&#x20;     الأنالوج الشمال للحركة (يمين وشمال مضبوطين)، والأنالوج اليمين لتحريك الكاميرا. تقدر تغيّر وظيفة أي زر من القائمة. الإعدادات تتحفظ على نفس المتصفح.\
+&#x20;     \<br>الوظائف المتاحة: قفز، طاقة بصرية، حماية، جري، انحناء، دوران 180 درجة، وفتح الإعدادات.\
+&#x20;   \</div>\
+&#x20;   \<div class="settingsGrid">\
+&#x20;     \<div class="settingCard">\
+&#x20;       \<label for="deadZoneRange">منطقة تجاهل الأنالوج (Dead Zone)\</label>\
+&#x20;       \<div class="rangeRow">\
+&#x20;         \<input id="deadZoneRange" type="range" min="0.05" max="0.35" step="0.01">\
+&#x20;         \<span class="rangeValue" id="deadZoneValue">0.16\</span>\
+&#x20;       \</div>\
+&#x20;     \</div>\
+&#x20;     \<div class="settingCard">\
+&#x20;       \<label for="lookSpeedRange">سرعة دوران الكاميرا بالأنالوج اليمين\</label>\
+&#x20;       \<div class="rangeRow">\
+&#x20;         \<input id="lookSpeedRange" type="range" min="0.5" max="5" step="0.1">\
+&#x20;         \<span class="rangeValue" id="lookSpeedValue">2.5\</span>\
+&#x20;       \</div>\
+&#x20;     \</div>\
+&#x20;   \</div>\
+&#x20;   \<h3 style="font-size:15px;margin:16px 0 8px">تعيين وظائف أزرار الدراعة\</h3>\
+&#x20;   \<div id="bindingList">\</div>\
+&#x20;   \<div class="settingsActions">\
+&#x20;     \<button class="settingsBtn primary" id="saveSettings" type="button">حفظ الإعدادات\</button>\
+&#x20;     \<button class="settingsBtn secondary" id="resetSettings" type="button">استعادة التوزيع الافتراضي\</button>\
+&#x20;   \</div>\
+&#x20;   \<div class="settingsFoot">\
+&#x20;     التوزيع الافتراضي: L1 انحناء، R1 حماية مستمرة، L2 دوران 180 درجة، R2 جري. زر ✕ للقفز. لو الدراعة لا تستجيب، اضغط أي زر فيها مرة واحدة بعد توصيلها.\
+&#x20;   \</div>\
+&#x20; \</section>\
+\</div>\
+\
+\<script type="importmap">\
+{\
+&#x20; "imports":{\
+&#x20;   "three":"https\://cdn.jsdelivr.net/npm/three\@0.180.0/build/three.module.js",\
+&#x20;   "three/addons/":"https\://cdn.jsdelivr.net/npm/three\@0.180.0/examples/jsm/"\
+&#x20; }\
+}\
+\</script>\
+\
+\<script type="module">\
+import \* as THREE from 'three';\
+import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';\
+\
+/\* ==================== العالم ==================== \*/\
+\
+const scene=new THREE.Scene();\
+scene.background=new THREE.Color(0xa8cfe0);\
+scene.fog=new THREE.Fog(0xa8cfe0,180,430);\
+\
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,800);\
+\
+const renderer=new THREE.WebGLRenderer({antialias:true});\
+renderer.setSize(innerWidth,innerHeight);\
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));\
+renderer.shadowMap.enabled=false;\
+renderer.outputColorSpace=THREE.SRGBColorSpace;\
+document.body.appendChild(renderer.domElement);\
+\
+scene.add(new THREE.HemisphereLight(0xffffff,0x777777,2));\
+\
+const sun=new THREE.DirectionalLight(0xffffff,1.5);\
+sun.position.set(-80,120,70);\
+scene.add(sun);\
+\
+/\* الأدوات والخامات \*/\
+\
+let seed=9281;\
+\
+function random(){\
+&#x20; seed=(seed\*1664525+1013904223)>>>0;\
+&#x20; return seed/4294967296;\
+}\
+\
+function pick(arr){\
+&#x20; return arr[Math.floor(random()\*arr.length)];\
+}\
+\
+const mats={};\
+\
+function mat(name,color,roughness=.85){\
+&#x20; if(!mats[name]){\
+&#x20;   mats[name]=new THREE.MeshStandardMaterial({color,roughness});\
+&#x20; }\
+&#x20; return mats[name];\
+}\
+\
+const geo={\
+&#x20; box:new THREE.BoxGeometry(1,1,1),\
+&#x20; sphere:new THREE.SphereGeometry(1,16,12)\
+};\
+\
+function box(x,y,z,w,h,d,material,parent=scene){\
+&#x20; const o=new THREE.Mesh(geo.box,material);\
+&#x20; o.position.set(x,y,z);\
+&#x20; o.scale.set(w,h,d);\
+&#x20; parent.add(o);\
+&#x20; return o;\
+}\
+\
+function cylinder(x,y,z,r,h,material,parent=scene,segments=12){\
+&#x20; const o=new THREE.Mesh(\
+&#x20;   new THREE.CylinderGeometry(r\*.9,r,h,segments),\
+&#x20;   material\
+&#x20; );\
+&#x20; o.position.set(x,y,z);\
+&#x20; parent.add(o);\
+&#x20; return o;\
+}\
+\
+function sphere(x,y,z,r,material,parent=scene){\
+&#x20; const o=new THREE.Mesh(geo.sphere,material);\
+&#x20; o.position.set(x,y,z);\
+&#x20; o.scale.set(r,r,r);\
+&#x20; parent.add(o);\
+&#x20; return o;\
+}\
+\
+/\* التصادم \*/\
+\
+const worldColliders=[];\
+const PLAYER_RADIUS=.78;\
+\
+function addCollider(x,z,halfX,halfZ){\
+&#x20; worldColliders.push({x,z,halfX,halfZ});\
+}\
+\
+function blocked(x,z){\
+&#x20; for(const c of worldColliders){\
+&#x20;   const dx=Math.max(Math.abs(x-c.x)-c.halfX,0);\
+&#x20;   const dz=Math.max(Math.abs(z-c.z)-c.halfZ,0);\
+&#x20;   if(dx\*dx+dz\*dz\<PLAYER_RADIUS\*PLAYER_RADIUS)return true;\
+&#x20; }\
+&#x20; return false;\
+}\
+\
+/\* الأرض والطرق والأرصفة \*/\
+\
+const ground=mat('ground',0x81916c);\
+const asphalt=mat('asphalt',0x343638);\
+const curb=mat('curb',0xaaa99f);\
+const pavement=mat('pavement',0xc3bfb3);\
+const tileA=mat('tileA',0xbab6aa);\
+const tileB=mat('tileB',0xd0cabe);\
+const white=mat('white',0xe7e4d8);\
+\
+box(0,-1,0,440,2,440,ground);\
+\
+const step=68;\
+const roadWidth=20;\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; const p=i\*step;\
+\
+&#x20; box(p,0,0,roadWidth,.12,420,asphalt);\
+&#x20; box(0,0,p,420,.12,roadWidth,asphalt);\
+\
+&#x20; for(let k=-12;k<=12;k++){\
+&#x20;   box(p,.07,k\*16,.17,.025,7,white);\
+&#x20;   box(k\*16,.07,p,7,.025,.17,white);\
+&#x20; }\
+\
+&#x20; for(const s of [-1,1]){\
+&#x20;   box(p+s\*12,.15,0,4,.3,420,curb);\
+&#x20;   box(0,.15,p+s\*12,420,.3,4,curb);\
+&#x20;   box(p+s\*14,.18,0,1.5,.36,420,pavement);\
+&#x20;   box(0,.18,p+s\*14,420,.36,1.5,pavement);\
+&#x20; }\
+\
+&#x20; for(let k=0;k<7;k++){\
+&#x20;   box(p-7+k\*2.2,.08,p+11,1.2,.025,2.3,white);\
+&#x20;   box(p+11,.08,p-7+k\*2.2,2.3,.025,1.2,white);\
+&#x20; }\
+}\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; for(let j=-14;j<=14;j++){\
+&#x20;   const p=i\*step;\
+&#x20;   const q=j\*15;\
+\
+&#x20;   for(const s of [-1,1]){\
+&#x20;     box(p+s\*14,.38,q,1.2,.035,2.8,j%2?tileA:tileB);\
+&#x20;     box(q,.38,p+s\*14,2.8,.035,1.2,j%2?tileB:tileA);\
+&#x20;   }\
+&#x20; }\
+}\
+\
+/\* المباني \*/\
+\
+const wallColors=[\
+&#x20; 0xd6c8b4,0xb9b8b1,0xe1d7c6,0xc3cbd0,\
+&#x20; 0xc0a98e,0xd8d0c1,0xb8aa99\
+];\
+\
+const trimColors=[\
+&#x20; 0xf0e8d9,0xd6c9b6,0x9d9283,0xe4ded2\
+];\
+\
+const shopColors=[\
+&#x20; 0x8c4533,0x315e72,0x647846,0x74513c,0x394e68\
+];\
+\
+const concrete=mat('concrete',0xc7bda9);\
+const concreteDark=mat('concreteDark',0x998e7d);\
+const glass=mat('glass',0x527b8b,.25);\
+const glassBlue=mat('glassBlue',0x345d70,.25);\
+const metal=mat('metal',0x555b5d,.5);\
+const black=mat('black',0x24282a);\
+const wood=mat('wood',0x79543b);\
+const roofMat=mat('roof',0x817a70);\
+\
+function makeBuilding(x,z,w,d,h,index,shop){\
+&#x20; const g=new THREE.Group();\
+&#x20; g.position.set(x,0,z);\
+&#x20; scene.add(g);\
+\
+&#x20; const wall=mat('wall'+index,wallColors[index%wallColors.length]);\
+&#x20; const trim=mat('trim'+index,pick(trimColors));\
+&#x20; const front=-d/2-.1;\
+&#x20; const floors=Math.max(2,Math.floor(h/3.5));\
+&#x20; const cols=Math.max(2,Math.floor(w/3.4));\
+\
+&#x20; box(0,h/2,0,w,h,d,wall,g);\
+&#x20; box(0,.65,0,w+.5,1.1,d+.5,concreteDark,g);\
+&#x20; box(0,1.15,front-.12,w+.2,.18,.25,trim,g);\
+\
+&#x20; for(let f=1;f\<floors;f++){\
+&#x20;   box(0,f\*h/floors,0,w+.3,.2,d+.3,trim,g);\
+&#x20; }\
+\
+&#x20; for(let c=0;c<=cols;c++){\
+&#x20;   const px=-w/2+c\*w/cols;\
+&#x20;   box(px,h/2,front-.12,.18,h-.5,.22,trim,g);\
+&#x20; }\
+\
+&#x20; for(let f=0;f\<floors;f++){\
+&#x20;   for(let c=0;c\<cols;c++){\
+&#x20;     const px=-w/2+(c+.5)\*w/cols;\
+&#x20;     const py=f\*h/floors+1.35;\
+&#x20;     const ww=Math.min(1.75,w/cols\*.68);\
+&#x20;     const wh=f===0&&shop?2.35:1.55;\
+\
+&#x20;     box(px,py,front-.16,ww+.22,wh+.2,.16,trim,g);\
+&#x20;     box(px,py,front-.27,ww,wh,.08,glass,g);\
+&#x20;     box(px,py,front-.32,ww,.09,.15,metal,g);\
+&#x20;     box(px,py-wh/2,front-.32,ww,.09,.15,metal,g);\
+&#x20;     box(px,py,front-.35,.07,wh,.08,trim,g);\
+\
+&#x20;     if(f>0&&random()>.48){\
+&#x20;       box(px,py-.95,front-.8,ww+1,.14,1.1,concrete,g);\
+&#x20;       box(px,py-.45,front-1.3,ww+1,.07,.08,metal,g);\
+\
+&#x20;       for(let b=0;b<6;b++){\
+&#x20;         box(px-ww/2-.35+b\*(ww+1)/5,py-.7,front-1.3,.045,.5,.045,metal,g);\
+&#x20;       }\
+&#x20;     }\
+&#x20;   }\
+&#x20; }\
+\
+&#x20; for(const side of [-1,1]){\
+&#x20;   for(let f=0;f\<floors;f++){\
+&#x20;     for(let c=0;c\<Math.floor(d/4);c++){\
+&#x20;       const pz=-d/2+2+c\*4;\
+&#x20;       box(side\*(w/2+.1),f\*h/floors+1.35,pz,.14,1.5,1.7,glassBlue,g);\
+&#x20;     }\
+&#x20;   }\
+&#x20; }\
+\
+&#x20; box(0,1.5,front-.4,2.3,3,.2,black,g);\
+&#x20; box(-.55,1.5,front-.53,1,2.7,.08,glass,g);\
+&#x20; box(.55,1.5,front-.53,1,2.7,.08,glass,g);\
+&#x20; box(0,3.15,front-.42,3,.3,.3,trim,g);\
+\
+&#x20; box(0,h+.12,0,w+.5,.25,d+.5,roofMat,g);\
+&#x20; box(0,h+.35,0,w\*.45,.35,d\*.35,concrete,g);\
+\
+&#x20; for(const s of [-1,1]){\
+&#x20;   box(s\*(w/2-.2),h+.5,0,.22,.65,d,trim,g);\
+&#x20;   box(0,h+.5,s\*(d/2-.2),w,.65,.22,trim,g);\
+&#x20; }\
+\
+&#x20; if(shop){\
+&#x20;   const sign=mat('sign'+index,pick(shopColors));\
+&#x20;   box(0,4.15,front-.43,w\*.92,.78,.25,sign,g);\
+&#x20;   box(0,4.57,front-.48,w\*.92,.12,.3,trim,g);\
+&#x20;   box(0,3.25,front-.95,w,.15,1.1,sign,g);\
+\
+&#x20;   for(let b=0;b<8;b++){\
+&#x20;     box(-w\*.44+b\*w\*.88/7,3.12,front-1.4,.08,.22,.08,trim,g);\
+&#x20;   }\
+\
+&#x20;   box(0,1.5,front-.55,1.15,2.8,.12,glassBlue,g);\
+&#x20; }\
+\
+&#x20; for(let c=0;c\<Math.min(3,cols);c++){\
+&#x20;   const px=-w/2+2+c\*3.5;\
+&#x20;   box(px,3.4,front-.6,.85,.55,.38,metal,g);\
+&#x20;   box(px,3.4,front-.82,.48,.25,.06,black,g);\
+&#x20; }\
+\
+&#x20; for(const s of [-1,1]){\
+&#x20;   cylinder(s\*(w/2-.35),h/2,front-.15,.07,h,metal,g);\
+&#x20; }\
+\
+&#x20; addCollider(x,z,w/2+.3,d/2+1.3);\
+&#x20; return g;\
+}\
+\
+let buildingIndex=0;\
+\
+for(let gx=-2;gx<=2;gx++){\
+&#x20; for(let gz=-2;gz<=2;gz++){\
+&#x20;   for(const sx of [-1,1]){\
+&#x20;     for(const sz of [-1,1]){\
+&#x20;       const x=gx\*step+sx\*29;\
+&#x20;       const z=gz\*step+sz\*29;\
+&#x20;       const w=18+random()\*7;\
+&#x20;       const d=17+random()\*7;\
+&#x20;       const h=11+random()\*28;\
+&#x20;       const shop=random()>.4;\
+\
+&#x20;       makeBuilding(x,z,w,d,h,buildingIndex++,shop);\
+&#x20;     }\
+&#x20;   }\
+&#x20; }\
+}\
+\
+/\* الأشجار \*/\
+\
+const trunk=mat('trunk',0x67452d);\
+const leaves=[\
+&#x20; mat('leaves1',0x28613b),\
+&#x20; mat('leaves2',0x397849),\
+&#x20; mat('leaves3',0x518a4e)\
+];\
+\
+function tree(x,z,size=1){\
+&#x20; const g=new THREE.Group();\
+&#x20; g.position.set(x,0,z);\
+&#x20; scene.add(g);\
+\
+&#x20; cylinder(0,2\*size,0,.23\*size,4\*size,trunk,g);\
+\
+&#x20; for(let i=0;i<5;i++){\
+&#x20;   const a=i\*Math.PI\*2/5;\
+&#x20;   const bx=Math.cos(a)\*.75\*size;\
+&#x20;   const bz=Math.sin(a)\*.75\*size;\
+\
+&#x20;   cylinder(bx,4.4\*size,bz,.09\*size,1.8\*size,trunk,g);\
+&#x20;   sphere(bx,5.2\*size,bz,1.05\*size,pick(leaves),g);\
+&#x20; }\
+\
+&#x20; sphere(0,5.5\*size,0,1.35\*size,pick(leaves),g);\
+&#x20; box(0,.14,0,2.2\*size,.28,2.2\*size,concrete,g);\
+&#x20; addCollider(x,z,.65\*size,.65\*size);\
+}\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; for(let j=-5;j<=5;j++){\
+&#x20;   tree(i\*68+17,j\*30+5,.8+random()\*.45);\
+&#x20;   tree(j\*30+5,i\*68+17,.8+random()\*.45);\
+&#x20; }\
+}\
+\
+/\* أعمدة الإنارة \*/\
+\
+const pole=mat('pole',0x444b4d);\
+\
+function lamp(x,z){\
+&#x20; const g=new THREE.Group();\
+&#x20; g.position.set(x,0,z);\
+&#x20; scene.add(g);\
+\
+&#x20; cylinder(0,3.5,0,.12,7,pole,g);\
+&#x20; box(.55,7,-.7,1.3,.12,.13,pole,g);\
+&#x20; sphere(1.05,6.85,-.7,.23,mat('lampLight',0xffe6a5),g);\
+&#x20; addCollider(x,z,.3,.3);\
+}\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; for(let j=-5;j<=5;j++){\
+&#x20;   lamp(i\*68+13,j\*30);\
+&#x20;   lamp(j\*30,i\*68+13);\
+&#x20; }\
+}\
+\
+/\* إشارات المرور \*/\
+\
+function trafficLight(x,z,rot=0){\
+&#x20; const g=new THREE.Group();\
+&#x20; g.position.set(x,0,z);\
+&#x20; g.rotation.y=rot;\
+&#x20; scene.add(g);\
+\
+&#x20; cylinder(0,3,0,.1,6,pole,g);\
+&#x20; box(0,5.5,-.35,.8,1.8,.5,black,g);\
+&#x20; sphere(0,6,-.65,.18,mat('red',0xd72c22),g);\
+&#x20; sphere(0,5.5,-.65,.18,mat('yellow',0xffbd27),g);\
+&#x20; sphere(0,5,-.65,.18,mat('green',0x269a4c),g);\
+&#x20; addCollider(x,z,.45,.45);\
+}\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; trafficLight(i\*68+14,11);\
+&#x20; trafficLight(11,i\*68+14,Math.PI/2);\
+}\
+\
+/\* المقاعد وصناديق القمامة \*/\
+\
+function bench(x,z){\
+&#x20; box(x,.75,z,3,.17,.75,wood);\
+&#x20; box(x,1.3,z-.32,3,.85,.15,wood);\
+\
+&#x20; for(const s of [-1,1]){\
+&#x20;   box(x+s\*1.2,.4,z,.13,.8,.13,metal);\
+&#x20; }\
+\
+&#x20; addCollider(x,z,1.6,.55);\
+}\
+\
+function bin(x,z){\
+&#x20; box(x,.65,z,.8,1.3,.8,mat('bin',0x416457));\
+&#x20; box(x,1.34,z,.9,.13,.9,black);\
+&#x20; addCollider(x,z,.55,.55);\
+}\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; bench(i\*68+17,17);\
+&#x20; bin(i\*68+14,20);\
+}\
+\
+/\* السيارات \*/\
+\
+const tire=mat('tire',0x17191b);\
+const rim=mat('rim',0xadb5b7,.4);\
+const wheelGeo=new THREE.CylinderGeometry(.46,.46,.25,20);\
+\
+function car(x,z,color,rotation=0){\
+&#x20; const g=new THREE.Group();\
+&#x20; g.position.set(x,0,z);\
+&#x20; g.rotation.y=rotation;\
+&#x20; scene.add(g);\
+\
+&#x20; const body=mat('car'+color,color,.35);\
+\
+&#x20; box(0,1,0,5.2,1.05,2.35,body,g);\
+&#x20; box(0,1.78,-.1,3.3,.95,1.95,body,g);\
+\
+&#x20; box(-.83,1.85,-1.1,1.45,.72,.08,glass,g);\
+&#x20; box(.83,1.85,-1.1,1.45,.72,.08,glass,g);\
+&#x20; box(-.83,1.85,.9,1.45,.72,.08,glass,g);\
+&#x20; box(.83,1.85,.9,1.45,.72,.08,glass,g);\
+\
+&#x20; box(0,2.27,0,1.7,.08,1.55,body,g);\
+\
+&#x20; for(const s of [-1,1]){\
+&#x20;   for(const p of [-1.65,1.65]){\
+&#x20;     const w=new THREE.Mesh(wheelGeo,tire);\
+&#x20;     w\.rotation.z=Math.PI/2;\
+&#x20;     w\.position.set(p,.52,s\*1.2);\
+&#x20;     g.add(w);\
+&#x20;     cylinder(p,.52,s\*1.34,.24,.05,rim,g,20);\
+&#x20;   }\
+&#x20; }\
+\
+&#x20; const headlight=mat('headlight',0xffedc4);\
+&#x20; const taillight=mat('taillight',0xc82e27);\
+\
+&#x20; box(-2.62,1.08,-.7,.12,.3,.35,headlight,g);\
+&#x20; box(-2.62,1.08,.7,.12,.3,.35,headlight,g);\
+&#x20; box(2.62,1.05,-.7,.12,.28,.35,taillight,g);\
+&#x20; box(2.62,1.05,.7,.12,.28,.35,taillight,g);\
+\
+&#x20; box(-.65,2.05,-1.28,.35,.16,.28,black,g);\
+&#x20; box(.65,2.05,-1.28,.35,.16,.28,black,g);\
+\
+&#x20; const a=Math.abs(Math.cos(rotation));\
+&#x20; const b=Math.abs(Math.sin(rotation));\
+&#x20; const halfX=(5.2\*a+2.35\*b)/2;\
+&#x20; const halfZ=(5.2\*b+2.35\*a)/2;\
+\
+&#x20; addCollider(x,z,halfX+.12,halfZ+.12);\
+&#x20; return g;\
+}\
+\
+for(let i=-2;i<=2;i++){\
+&#x20; car(i\*68+5,35,0x9e3028);\
+&#x20; car(i\*68-5,-35,0x285d91,Math.PI);\
+&#x20; car(35,i\*68+5,0xc6a13d,Math.PI/2);\
+}\
+\
+/\* ==================== الشخصية والحركات غير القتالية ==================== \*/\
+\
+const player=new THREE.Group();\
+scene.add(player);\
+\
+player.userData.isMoving=false;\
+player.userData.isGuarding=false;\
+player.userData.isJumping=false;\
+player.userData.animationReady=false;\
+\
+const ASSET_BASE='https\://raw\.githubusercontent.com/myapdo2-cmyk/0/main/';\
+const MODEL_URL='https\://raw\.githubusercontent.com/myapdo2-cmyk/111/main/Maria%20WProp%20J%20J%20Ong.fbx';\
+\
+/\* الحركات غير القتالية من مستودع 0 \*/\
+\
+const ANIMATION_FILES=[\
+&#x20; {key:'turn180',file:'great sword 180 turn.fbx'},\
+&#x20; {key:'turn180b',file:'great sword 180 turn (2).fbx'},\
+\
+&#x20; {key:'crouch',file:'great sword crouching.fbx'},\
+&#x20; {key:'crouch2',file:'great sword crouching (2).fbx'},\
+&#x20; {key:'crouch3',file:'great sword crouching (3).fbx'},\
+&#x20; {key:'crouch4',file:'great sword crouching (4).fbx'},\
+&#x20; {key:'crouch5',file:'great sword crouching (5).fbx'},\
+&#x20; {key:'crouch6',file:'great sword crouching (6).fbx'},\
+\
+&#x20; {key:'idle',file:'great sword idle.fbx'},\
+&#x20; {key:'idle2',file:'great sword idle (2).fbx'},\
+&#x20; {key:'idle3',file:'great sword idle (3).fbx'},\
+&#x20; {key:'idle4',file:'great sword idle (4).fbx'},\
+&#x20; {key:'idle5',file:'great sword idle (5).fbx'},\
+\
+&#x20; {key:'jump',file:'great sword jump.fbx'},\
+&#x20; {key:'jump2',file:'great sword jump (2).fbx'},\
+\
+&#x20; {key:'run',file:'great sword run.fbx'},\
+&#x20; {key:'run2',file:'great sword run (2).fbx'},\
+\
+&#x20; {key:'strafe',file:'great sword strafe.fbx'},\
+&#x20; {key:'strafe2',file:'great sword strafe (2).fbx'},\
+&#x20; {key:'strafe3',file:'great sword strafe (3).fbx'},\
+&#x20; {key:'strafe4',file:'great sword strafe (4).fbx'},\
+\
+&#x20; {key:'turn',file:'great sword turn.fbx'},\
+&#x20; {key:'turn2',file:'great sword turn (2).fbx'},\
+\
+&#x20; {key:'walk',file:'great sword walk.fbx'},\
+&#x20; {key:'walk2',file:'great sword walk (2).fbx'}\
+];\
+\
+const ANIM={\
+&#x20; idle:['idle','idle2','idle3','idle4','idle5'],\
+&#x20; walk:['walk','walk2'],\
+&#x20; run:['run','run2'],\
+&#x20; strafe:['strafe','strafe2','strafe3','strafe4'],\
+&#x20; crouch:['crouch','crouch2','crouch3','crouch4','crouch5','crouch6'],\
+&#x20; jump:['jump','jump2'],\
+&#x20; turn:['turn','turn2'],\
+&#x20; turn180:['turn180','turn180b']\
+};\
+\
+const fbxLoader=new FBXLoader();\
+const animationActions={};\
+\
+let playerModel=null;\
+let mixer=null;\
+let currentActionName=null;\
+let currentAction=null;\
+let activeOneShotAction=null;\
+let oneShotPlaying=false;\
+let pendingOneShot=null;\
+let pendingLoopName=null;\
+\
+let loadedAnimationCount=0;\
+let failedAnimationCount=0;\
+let idleTimer=0;\
+\
+function getReadyAnimation(list){\
+&#x20; const ready=list.filter(name=>animationActions[name]);\
+&#x20; return ready.length?pick(ready):null;\
+}\
+\
+function loadFBX(url){\
+&#x20; return new Promise((resolve,reject)=>{\
+&#x20;   fbxLoader.load(url,resolve,undefined,reject);\
+&#x20; });\
+}\
+\
+function playLoop(name){\
+&#x20; if(!mixer||!name)return;\
+\
+&#x20; const next=animationActions[name];\
+\
+&#x20; if(!next){\
+&#x20;   pendingLoopName=name;\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; if(currentActionName===name&&!oneShotPlaying)return;\
+\
+&#x20; if(activeOneShotAction){\
+&#x20;   activeOneShotAction.fadeOut(.12);\
+&#x20;   activeOneShotAction.stop();\
+&#x20;   activeOneShotAction=null;\
+&#x20;   oneShotPlaying=false;\
+&#x20; }\
+\
+&#x20; if(currentAction&&currentAction!==next){\
+&#x20;   currentAction.fadeOut(.18);\
+&#x20; }\
+\
+&#x20; next.enabled=true;\
+&#x20; next.reset();\
+&#x20; next.setLoop(THREE.LoopRepeat,Infinity);\
+&#x20; next.clampWhenFinished=false;\
+&#x20; next.setEffectiveTimeScale(1);\
+&#x20; next.setEffectiveWeight(1);\
+&#x20; next.fadeIn(.18).play();\
+\
+&#x20; currentAction=next;\
+&#x20; currentActionName=name;\
+&#x20; pendingLoopName=null;\
+}\
+\
+function playOneShot(name){\
+&#x20; if(!mixer||!name)return;\
+\
+&#x20; const next=animationActions[name];\
+\
+&#x20; if(!next){\
+&#x20;   pendingOneShot=name;\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; if(activeOneShotAction){\
+&#x20;   activeOneShotAction.fadeOut(.1);\
+&#x20;   activeOneShotAction.stop();\
+&#x20;   activeOneShotAction=null;\
+&#x20; }\
+\
+&#x20; if(currentAction&&currentAction!==next){\
+&#x20;   currentAction.fadeOut(.12);\
+&#x20; }\
+\
+&#x20; next.enabled=true;\
+&#x20; next.reset();\
+&#x20; next.setLoop(THREE.LoopOnce,1);\
+&#x20; next.clampWhenFinished=true;\
+&#x20; next.setEffectiveTimeScale(1);\
+&#x20; next.setEffectiveWeight(1);\
+&#x20; next.fadeIn(.12).play();\
+\
+&#x20; currentAction=next;\
+&#x20; currentActionName=name;\
+&#x20; activeOneShotAction=next;\
+&#x20; oneShotPlaying=true;\
+&#x20; pendingOneShot=null;\
+}\
+\
+function onAnimationLoaded(key){\
+&#x20; if(pendingOneShot===key){\
+&#x20;   pendingOneShot=null;\
+&#x20;   playOneShot(key);\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; if(pendingLoopName===key){\
+&#x20;   playLoop(key);\
+&#x20; }\
+}\
+\
+async function loadAllAnimations(){\
+&#x20; let cursor=0;\
+\
+&#x20; const workers=Array.from({length:3},async()=>{\
+&#x20;   while(cursor\<ANIMATION_FILES.length){\
+&#x20;     const item=ANIMATION_FILES[cursor++];\
+\
+&#x20;     try{\
+&#x20;       const source=await loadFBX(ASSET_BASE+encodeURIComponent(item.file));\
+&#x20;       const clip=source.animations&&source.animations[0];\
+\
+&#x20;       if(!clip)throw new Error('No animation clip: '+item.file);\
+\
+&#x20;       clip.name=item.key;\
+&#x20;       animationActions[item.key]=mixer.clipAction(clip);\
+&#x20;       loadedAnimationCount++;\
+\
+&#x20;       source.traverse(object=>{\
+&#x20;         if(object.isMesh&&object.geometry)object.geometry.dispose();\
+&#x20;       });\
+\
+&#x20;       onAnimationLoaded(item.key);\
+\
+&#x20;     }catch(error){\
+&#x20;       failedAnimationCount++;\
+&#x20;       console.warn('Animation failed:',item.file,error);\
+&#x20;     }\
+\
+&#x20;     document.getElementById('hint').textContent=\
+&#x20;       'تحميل الحركات: '+loadedAnimationCount+'/'+ANIMATION_FILES.length+\
+&#x20;       ' • تعذر تحميل: '+failedAnimationCount;\
+&#x20;   }\
+&#x20; });\
+\
+&#x20; await Promise.all(workers);\
+\
+&#x20; player.userData.animationReady=true;\
+\
+&#x20; document.getElementById('hint').textContent=\
+&#x20;   'WASD للحركة • R للجري • C للانحناء • SPACE للقفز • SHIFT للحماية • Q للطاقة • إعدادات الدراعة من الزر أعلى الشاشة';\
+\
+&#x20; console.log('Safe animations loaded:',loadedAnimationCount,'of',ANIMATION_FILES.length);\
+\
+&#x20; if(!currentActionName){\
+&#x20;   const idle=getReadyAnimation(ANIM.idle);\
+&#x20;   if(idle)playLoop(idle);\
+&#x20; }\
+}\
+\
+/\* تحميل الشخصية \*/\
+\
+fbxLoader.load(\
+&#x20; MODEL_URL,\
+&#x20; function(model){\
+&#x20;   const bounds=new THREE.Box3().setFromObject(model);\
+&#x20;   const size=new THREE.Vector3();\
+&#x20;   const center=new THREE.Vector3();\
+\
+&#x20;   bounds.getSize(size);\
+&#x20;   bounds.getCenter(center);\
+\
+&#x20;   if(size.y>0){\
+&#x20;     const targetHeight=3.8;\
+&#x20;     const scale=targetHeight/size.y;\
+\
+&#x20;     model.scale.setScalar(scale);\
+&#x20;     model.position.set(\
+&#x20;       -center.x\*scale,\
+&#x20;       -bounds.min.y\*scale,\
+&#x20;       -center.z\*scale\
+&#x20;     );\
+&#x20;   }\
+\
+&#x20;   player.add(model);\
+&#x20;   playerModel=model;\
+\
+&#x20;   mixer=new THREE.AnimationMixer(model);\
+\
+&#x20;   mixer.addEventListener('finished',event=>{\
+&#x20;     if(event.action!==activeOneShotAction)return;\
+\
+&#x20;     activeOneShotAction=null;\
+&#x20;     oneShotPlaying=false;\
+\
+&#x20;     if(currentAction===event.action){\
+&#x20;       currentAction=null;\
+&#x20;       currentActionName=null;\
+&#x20;     }\
+&#x20;   });\
+\
+&#x20;   document.getElementById('loading').style.display='none';\
+\
+&#x20;   loadAllAnimations();\
+\
+&#x20;   console.log('Character loaded.');\
+\
+&#x20; },\
+&#x20; function(xhr){\
+&#x20;   if(xhr.total>0){\
+&#x20;     document.getElementById('loading').textContent=\
+&#x20;       'جاري تحميل الشخصية الجديدة... '+Math.round(xhr.loaded/xhr.total\*100)+'%';\
+&#x20;   }\
+&#x20; },\
+&#x20; function(error){\
+&#x20;   console.error('FBX loading error:',error);\
+&#x20;   document.getElementById('loading').textContent=\
+&#x20;     'تعذر تحميل الشخصية. راجع رابط FBX أو صيغة الملف.';\
+&#x20; }\
+);\
+\
+/\* ==================== مؤثر الحماية والطاقة البصرية ==================== \*/\
+\
+const aura=new THREE.Group();\
+aura.visible=false;\
+aura.position.set(0,1.8,0);\
+player.add(aura);\
+\
+const auraMaterial=new THREE.MeshBasicMaterial({\
+&#x20; color:0xffd92e,\
+&#x20; transparent:true,\
+&#x20; opacity:.45,\
+&#x20; wireframe:true,\
+&#x20; depthWrite:false\
+});\
+\
+const auraSphere=new THREE.Mesh(\
+&#x20; new THREE.SphereGeometry(1,20,16),\
+&#x20; auraMaterial\
+);\
+\
+auraSphere.scale.set(.85,1.35,.85);\
+aura.add(auraSphere);\
+\
+const auraRingMaterial=new THREE.MeshBasicMaterial({\
+&#x20; color:0xffe35b,\
+&#x20; transparent:true,\
+&#x20; opacity:.8,\
+&#x20; depthWrite:false\
+});\
+\
+const auraRing1=new THREE.Mesh(\
+&#x20; new THREE.TorusGeometry(1.05,.035,8,48),\
+&#x20; auraRingMaterial\
+);\
+\
+auraRing1.rotation.x=Math.PI/2;\
+auraRing1.scale.set(.85,1,.85);\
+auraRing1.position.y=-.85;\
+aura.add(auraRing1);\
+\
+const auraRing2=new THREE.Mesh(\
+&#x20; new THREE.TorusGeometry(1.05,.025,8,48),\
+&#x20; auraRingMaterial\
+);\
+\
+auraRing2.rotation.x=Math.PI/2;\
+auraRing2.scale.set(.85,1,.85);\
+auraRing2.position.y=.8;\
+aura.add(auraRing2);\
+\
+const energyGroup=new THREE.Group();\
+energyGroup.visible=false;\
+energyGroup.position.set(0,1.7,0);\
+player.add(energyGroup);\
+\
+const energyMaterial=new THREE.MeshBasicMaterial({\
+&#x20; color:0x54dcff,\
+&#x20; transparent:true,\
+&#x20; opacity:.8,\
+&#x20; wireframe:true,\
+&#x20; depthWrite:false\
+});\
+\
+const energySphere=new THREE.Mesh(\
+&#x20; new THREE.IcosahedronGeometry(.8,1),\
+&#x20; energyMaterial\
+);\
+\
+energyGroup.add(energySphere);\
+\
+const energyRing=new THREE.Mesh(\
+&#x20; new THREE.TorusGeometry(1.15,.045,8,48),\
+&#x20; energyMaterial\
+);\
+\
+energyRing.rotation.x=Math.PI/2;\
+energyGroup.add(energyRing);\
+\
+let energyTimer=0;\
+\
+function triggerEnergy(){\
+&#x20; if(energyTimer>0)return;\
+\
+&#x20; energyTimer=.85;\
+&#x20; energyGroup.visible=true;\
+&#x20; energySphere.scale.setScalar(.3);\
+&#x20; energyMaterial.opacity=.9;\
+}\
+\
+window\.triggerPlayerEnergy=triggerEnergy;\
+\
+/\* ==================== إعدادات الدراعة ==================== \*/\
+\
+const GAMEPAD_BUTTONS=[\
+&#x20; {index:0,label:'✕ Cross'},\
+&#x20; {index:1,label:'○ Circle'},\
+&#x20; {index:2,label:'□ Square'},\
+&#x20; {index:3,label:'△ Triangle'},\
+&#x20; {index:4,label:'L1'},\
+&#x20; {index:5,label:'R1'},\
+&#x20; {index:6,label:'L2'},\
+&#x20; {index:7,label:'R2'},\
+&#x20; {index:8,label:'Share / Select'},\
+&#x20; {index:9,label:'Options / Start'},\
+&#x20; {index:10,label:'L3 ضغط الأنالوج الشمال'},\
+&#x20; {index:11,label:'R3 ضغط الأنالوج اليمين'},\
+&#x20; {index:12,label:'اتجاه فوق'},\
+&#x20; {index:13,label:'اتجاه تحت'},\
+&#x20; {index:14,label:'اتجاه شمال'},\
+&#x20; {index:15,label:'اتجاه يمين'},\
+&#x20; {index:16,label:'زر PS'}\
+];\
+\
+const GAMEPAD_ACTIONS=[\
+&#x20; {value:'none',label:'بدون وظيفة'},\
+&#x20; {value:'jump',label:'قفز'},\
+&#x20; {value:'energy',label:'طاقة بصرية'},\
+&#x20; {value:'guardHold',label:'حماية مستمرة'},\
+&#x20; {value:'guardToggle',label:'تشغيل / إيقاف الحماية'},\
+&#x20; {value:'runHold',label:'جري مستمر أثناء الضغط'},\
+&#x20; {value:'crouchToggle',label:'تشغيل / إيقاف الانحناء'},\
+&#x20; {value:'turn180',label:'دوران 180 درجة'},\
+&#x20; {value:'settings',label:'فتح / إغلاق الإعدادات'}\
+];\
+\
+const DEFAULT_BINDINGS={\
+&#x20; 0:'jump',\
+&#x20; 1:'energy',\
+&#x20; 2:'none',\
+&#x20; 3:'none',\
+&#x20; 4:'crouchToggle',\
+&#x20; 5:'guardHold',\
+&#x20; 6:'turn180',\
+&#x20; 7:'runHold',\
+&#x20; 8:'none',\
+&#x20; 9:'settings',\
+&#x20; 10:'none',\
+&#x20; 11:'none',\
+&#x20; 12:'none',\
+&#x20; 13:'none',\
+&#x20; 14:'none',\
+&#x20; 15:'none',\
+&#x20; 16:'none'\
+};\
+\
+const settings={\
+&#x20; bindings:{...DEFAULT_BINDINGS},\
+&#x20; deadZone:.16,\
+&#x20; lookSpeed:2.5\
+};\
+\
+function loadControlSettings(){\
+&#x20; try{\
+&#x20;   const saved=JSON.parse(localStorage.getItem('gtta-controller-settings')||'null');\
+\
+&#x20;   if(saved){\
+&#x20;     if(saved.bindings){\
+&#x20;       for(const def of GAMEPAD_BUTTONS){\
+&#x20;         if(GAMEPAD_ACTIONS.some(a=>a.value===saved.bindings[def.index])){\
+&#x20;           settings.bindings[def.index]=saved.bindings[def.index];\
+&#x20;         }\
+&#x20;       }\
+&#x20;     }\
+\
+&#x20;     if(Number.isFinite(saved.deadZone)){\
+&#x20;       settings.deadZone=Math.max(.05,Math.min(.35,saved.deadZone));\
+&#x20;     }\
+\
+&#x20;     if(Number.isFinite(saved.lookSpeed)){\
+&#x20;       settings.lookSpeed=Math.max(.5,Math.min(5,saved.lookSpeed));\
+&#x20;     }\
+&#x20;   }\
+&#x20; }catch(e){\
+&#x20;   console.warn('Could not read controller settings',e);\
+&#x20; }\
+}\
+\
+function saveControlSettings(){\
+&#x20; try{\
+&#x20;   localStorage.setItem('gtta-controller-settings',JSON.stringify(settings));\
+&#x20; }catch(e){\
+&#x20;   console.warn('Could not save controller settings',e);\
+&#x20; }\
+}\
+\
+loadControlSettings();\
+\
+const settingsOverlay=document.getElementById('settingsOverlay');\
+\
+function openSettings(){\
+&#x20; settingsOverlay.style.display='grid';\
+&#x20; settingsOverlay.setAttribute('aria-hidden','false');\
+}\
+\
+function closeSettings(){\
+&#x20; settingsOverlay.style.display='none';\
+&#x20; settingsOverlay.setAttribute('aria-hidden','true');\
+}\
+\
+document.getElementById('settingsButton').addEventListener('click',openSettings);\
+document.getElementById('settingsClose').addEventListener('click',closeSettings);\
+\
+settingsOverlay.addEventListener('pointerdown',e=>{\
+&#x20; if(e.target===settingsOverlay)closeSettings();\
+});\
+\
+function buildBindingControls(){\
+&#x20; const list=document.getElementById('bindingList');\
+&#x20; list.innerHTML='';\
+\
+&#x20; for(const def of GAMEPAD_BUTTONS){\
+&#x20;   const card=document.createElement('div');\
+&#x20;   card.className='settingCard';\
+\
+&#x20;   const label=document.createElement('label');\
+&#x20;   label.textContent=def.label;\
+&#x20;   label.htmlFor='bind-'+def.index;\
+\
+&#x20;   const select=document.createElement('select');\
+&#x20;   select.id='bind-'+def.index;\
+\
+&#x20;   for(const action of GAMEPAD_ACTIONS){\
+&#x20;     const option=document.createElement('option');\
+&#x20;     option.value=action.value;\
+&#x20;     option.textContent=action.label;\
+&#x20;     select.appendChild(option);\
+&#x20;   }\
+\
+&#x20;   select.value=settings.bindings[def.index]||'none';\
+\
+&#x20;   select.addEventListener('change',()=>{\
+&#x20;     settings.bindings[def.index]=select.value;\
+&#x20;   });\
+\
+&#x20;   card.append(label,select);\
+&#x20;   list.appendChild(card);\
+&#x20; }\
+}\
+\
+const deadZoneRange=document.getElementById('deadZoneRange');\
+const lookSpeedRange=document.getElementById('lookSpeedRange');\
+\
+function syncSettingsUI(){\
+&#x20; deadZoneRange.value=settings.deadZone;\
+&#x20; lookSpeedRange.value=settings.lookSpeed;\
+\
+&#x20; document.getElementById('deadZoneValue').textContent=\
+&#x20;   Number(settings.deadZone).toFixed(2);\
+\
+&#x20; document.getElementById('lookSpeedValue').textContent=\
+&#x20;   Number(settings.lookSpeed).toFixed(1);\
+}\
+\
+deadZoneRange.addEventListener('input',()=>{\
+&#x20; settings.deadZone=Number(deadZoneRange.value);\
+&#x20; document.getElementById('deadZoneValue').textContent=\
+&#x20;   settings.deadZone.toFixed(2);\
+});\
+\
+lookSpeedRange.addEventListener('input',()=>{\
+&#x20; settings.lookSpeed=Number(lookSpeedRange.value);\
+&#x20; document.getElementById('lookSpeedValue').textContent=\
+&#x20;   settings.lookSpeed.toFixed(1);\
+});\
+\
+document.getElementById('saveSettings').addEventListener('click',()=>{\
+&#x20; saveControlSettings();\
+&#x20; closeSettings();\
+});\
+\
+document.getElementById('resetSettings').addEventListener('click',()=>{\
+&#x20; settings.bindings={...DEFAULT_BINDINGS};\
+&#x20; settings.deadZone=.16;\
+&#x20; settings.lookSpeed=2.5;\
+\
+&#x20; buildBindingControls();\
+&#x20; syncSettingsUI();\
+&#x20; saveControlSettings();\
+});\
+\
+buildBindingControls();\
+syncSettingsUI();\
+\
+/\* ==================== أوامر اللاعب والكيبورد ==================== \*/\
+\
+let grounded=true;\
+let jumpVelocity=0;\
+let isGuarding=false;\
+let isMoving=false;\
+let mobileGuardActive=false;\
+\
+let gamepadGuardHold=false;\
+let gamepadGuardToggle=false;\
+let gamepadRunHold=false;\
+let gamepadCrouchToggle=false;\
+\
+const keys={};\
+\
+function jump(){\
+&#x20; if(grounded){\
+&#x20;   jumpVelocity=9;\
+&#x20;   grounded=false;\
+&#x20;   player.userData.isJumping=true;\
+\
+&#x20;   const animation=getReadyAnimation(ANIM.jump);\
+&#x20;   if(animation)playOneShot(animation);\
+&#x20; }\
+}\
+\
+function setGuard(value){\
+&#x20; isGuarding=!!value;\
+&#x20; player.userData.isGuarding=isGuarding;\
+&#x20; aura.visible=isGuarding;\
+\
+&#x20; document.getElementById('protectButton')\
+&#x20;   .classList.toggle('active',isGuarding);\
+}\
+\
+function updateGuardState(){\
+&#x20; const keyboardGuard=\
+&#x20;   !!keys.ShiftLeft||\
+&#x20;   !!keys.ShiftRight||\
+&#x20;   !!keys.KeyG;\
+\
+&#x20; setGuard(\
+&#x20;   keyboardGuard||\
+&#x20;   gamepadGuardHold||\
+&#x20;   gamepadGuardToggle||\
+&#x20;   mobileGuardActive\
+&#x20; );\
+}\
+\
+addEventListener('keydown',e=>{\
+&#x20; keys[e.code]=true;\
+\
+&#x20; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){\
+&#x20;   e.preventDefault();\
+&#x20; }\
+\
+&#x20; if(e.repeat)return;\
+\
+&#x20; if(e.code==='Space')jump();\
+&#x20; if(e.code==='KeyQ')triggerEnergy();\
+&#x20; if(e.code==='KeyT')triggerTurn180();\
+});\
+\
+addEventListener('keyup',e=>{\
+&#x20; keys[e.code]=false;\
+});\
+\
+addEventListener('blur',()=>{\
+&#x20; Object.keys(keys).forEach(k=>keys[k]=false);\
+&#x20; mobileGuardActive=false;\
+&#x20; gamepadGuardHold=false;\
+&#x20; updateGuardState();\
+});\
+\
+function triggerTurn180(){\
+&#x20; yaw+=Math.PI;\
+&#x20; player.rotation.y+=Math.PI;\
+\
+&#x20; const animation=getReadyAnimation(ANIM.turn180);\
+&#x20; if(animation)playOneShot(animation);\
+}\
+\
+/\* أزرار الموبايل والأنالوج \*/\
+\
+const joy=document.getElementById('joy');\
+const stick=document.getElementById('stick');\
+\
+let joyX=0;\
+let joyY=0;\
+let touching=false;\
+\
+joy.addEventListener('pointerdown',e=>{\
+&#x20; e.preventDefault();\
+&#x20; touching=true;\
+&#x20; joy.setPointerCapture(e.pointerId);\
+&#x20; moveJoy(e);\
+});\
+\
+joy.addEventListener('pointermove',e=>{\
+&#x20; if(touching)moveJoy(e);\
+});\
+\
+function resetJoy(){\
+&#x20; touching=false;\
+&#x20; joyX=0;\
+&#x20; joyY=0;\
+&#x20; stick.style.left='37px';\
+&#x20; stick.style.top='37px';\
+}\
+\
+joy.addEventListener('pointerup',resetJoy);\
+joy.addEventListener('pointercancel',resetJoy);\
+\
+function moveJoy(e){\
+&#x20; const r=joy.getBoundingClientRect();\
+\
+&#x20; let dx=e.clientX-r.left-r.width/2;\
+&#x20; let dy=e.clientY-r.top-r.height/2;\
+\
+&#x20; const len=Math.hypot(dx,dy);\
+&#x20; const max=40;\
+\
+&#x20; if(len>max){\
+&#x20;   dx=dx/len\*max;\
+&#x20;   dy=dy/len\*max;\
+&#x20; }\
+\
+&#x20; joyX=dx/max;\
+&#x20; joyY=dy/max;\
+\
+&#x20; stick.style.left=37+dx+'px';\
+&#x20; stick.style.top=37+dy+'px';\
+}\
+\
+document.getElementById('jumpButton').addEventListener('pointerdown',e=>{\
+&#x20; e.preventDefault();\
+&#x20; jump();\
+});\
+\
+document.getElementById('energyButton').addEventListener('pointerdown',e=>{\
+&#x20; e.preventDefault();\
+&#x20; triggerEnergy();\
+});\
+\
+const protectButton=document.getElementById('protectButton');\
+\
+protectButton.addEventListener('pointerdown',e=>{\
+&#x20; e.preventDefault();\
+&#x20; protectButton.setPointerCapture(e.pointerId);\
+&#x20; mobileGuardActive=true;\
+&#x20; updateGuardState();\
+});\
+\
+protectButton.addEventListener('pointerup',()=>{\
+&#x20; mobileGuardActive=false;\
+&#x20; updateGuardState();\
+});\
+\
+protectButton.addEventListener('pointercancel',()=>{\
+&#x20; mobileGuardActive=false;\
+&#x20; updateGuardState();\
+});\
+\
+protectButton.addEventListener('lostpointercapture',()=>{\
+&#x20; mobileGuardActive=false;\
+&#x20; updateGuardState();\
+});\
+\
+/\* ==================== قراءة دراع PlayStation ==================== \*/\
+\
+let gamepadForward=0;\
+let gamepadSide=0;\
+let gamepadLookX=0;\
+let gamepadLookY=0;\
+let connectedGamepad=false;\
+\
+const previousButtons=[];\
+\
+function deadZone(value){\
+&#x20; const zone=settings.deadZone;\
+\
+&#x20; if(Math.abs(value)\<zone)return 0;\
+\
+&#x20; return Math.sign(value)\*((Math.abs(value)-zone)/(1-zone));\
+}\
+\
+function buttonDown(button){\
+&#x20; return !!(button&&(button.pressed||(button.value||0)>.55));\
+}\
+\
+function runMappedAction(action,justPressed,pressed){\
+&#x20; if(action==='jump'&&justPressed){\
+&#x20;   jump();\
+&#x20; }else if(action==='energy'&&justPressed){\
+&#x20;   triggerEnergy();\
+&#x20; }else if(action==='guardHold'&&pressed){\
+&#x20;   gamepadGuardHold=true;\
+&#x20; }else if(action==='guardToggle'&&justPressed){\
+&#x20;   gamepadGuardToggle=!gamepadGuardToggle;\
+&#x20; }else if(action==='runHold'&&pressed){\
+&#x20;   gamepadRunHold=true;\
+&#x20; }else if(action==='crouchToggle'&&justPressed){\
+&#x20;   gamepadCrouchToggle=!gamepadCrouchToggle;\
+&#x20; }else if(action==='turn180'&&justPressed){\
+&#x20;   triggerTurn180();\
+&#x20; }else if(action==='settings'&&justPressed){\
+&#x20;   if(settingsOverlay.style.display==='grid'){\
+&#x20;     closeSettings();\
+&#x20;   }else{\
+&#x20;     openSettings();\
+&#x20;   }\
+&#x20; }\
+}\
+\
+function readGamepad(){\
+&#x20; gamepadForward=0;\
+&#x20; gamepadSide=0;\
+&#x20; gamepadLookX=0;\
+&#x20; gamepadLookY=0;\
+&#x20; gamepadGuardHold=false;\
+&#x20; gamepadRunHold=false;\
+\
+&#x20; const pads=navigator.getGamepads?navigator.getGamepads():[];\
+&#x20; let pad=null;\
+\
+&#x20; for(const p of pads){\
+&#x20;   if(p&&p.connected){\
+&#x20;     pad=p;\
+&#x20;     break;\
+&#x20;   }\
+&#x20; }\
+\
+&#x20; connectedGamepad=!!pad;\
+\
+&#x20; const status=document.getElementById('status');\
+\
+&#x20; status.textContent=pad?\
+&#x20;   'دراع متصل: '+(pad.id||'PlayStation'):\
+&#x20;   'وحدة التحكم: غير متصلة';\
+\
+&#x20; if(!pad){\
+&#x20;   for(let i=0;i\<previousButtons.length;i++){\
+&#x20;     previousButtons[i]=false;\
+&#x20;   }\
+\
+&#x20;   updateGuardState();\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; /\* الأنالوج الشمال للحركة، وعكس اليمين والشمال فقط \*/\
+&#x20; gamepadSide=-deadZone(pad.axes[0]||0);\
+&#x20; gamepadForward=-deadZone(pad.axes[1]||0);\
+\
+&#x20; /\* الأنالوج اليمين للكاميرا \*/\
+&#x20; gamepadLookX=deadZone(pad.axes[2]||0);\
+&#x20; gamepadLookY=deadZone(pad.axes[3]||0);\
+\
+&#x20; for(const def of GAMEPAD_BUTTONS){\
+&#x20;   const index=def.index;\
+&#x20;   const pressed=buttonDown(pad.buttons[index]);\
+&#x20;   const justPressed=pressed&&!previousButtons[index];\
+\
+&#x20;   runMappedAction(\
+&#x20;     settings.bindings[index]||'none',\
+&#x20;     justPressed,\
+&#x20;     pressed\
+&#x20;   );\
+\
+&#x20;   previousButtons[index]=pressed;\
+&#x20; }\
+\
+&#x20; updateGuardState();\
+}\
+\
+window\.addEventListener('gamepadconnected',()=>{\
+&#x20; connectedGamepad=true;\
+});\
+\
+window\.addEventListener('gamepaddisconnected',()=>{\
+&#x20; connectedGamepad=false;\
+&#x20; gamepadGuardHold=false;\
+&#x20; gamepadRunHold=false;\
+&#x20; updateGuardState();\
+});\
+\
+/\* ==================== تحديث الأنيميشن ==================== \*/\
+\
+function isCurrentFrom(list){\
+&#x20; return list.includes(currentActionName)&&!oneShotPlaying;\
+}\
+\
+function updateAnimationState(dt,forward,side){\
+&#x20; if(oneShotPlaying||!grounded)return;\
+\
+&#x20; if(isGuarding)return;\
+\
+&#x20; const crouched=!!keys.KeyC||gamepadCrouchToggle;\
+\
+&#x20; if(crouched){\
+&#x20;   const name=getReadyAnimation(ANIM.crouch);\
+\
+&#x20;   if(name&&!isCurrentFrom(ANIM.crouch)){\
+&#x20;     playLoop(name);\
+&#x20;   }\
+\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; if(isMoving){\
+&#x20;   if(keys.KeyR||gamepadRunHold){\
+&#x20;     const name=getReadyAnimation(ANIM.run);\
+\
+&#x20;     if(name&&!isCurrentFrom(ANIM.run)){\
+&#x20;       playLoop(name);\
+&#x20;     }\
+\
+&#x20;     return;\
+&#x20;   }\
+\
+&#x20;   if(Math.abs(side)>Math.abs(forward)\*1.15&&Math.abs(side)>.15){\
+&#x20;     const name=getReadyAnimation(ANIM.strafe);\
+\
+&#x20;     if(name&&!isCurrentFrom(ANIM.strafe)){\
+&#x20;       playLoop(name);\
+&#x20;     }\
+\
+&#x20;     return;\
+&#x20;   }\
+\
+&#x20;   const name=getReadyAnimation(ANIM.walk);\
+\
+&#x20;   if(name&&!isCurrentFrom(ANIM.walk)){\
+&#x20;     playLoop(name);\
+&#x20;   }\
+\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; idleTimer-=dt;\
+\
+&#x20; if(idleTimer<=0||!isCurrentFrom(ANIM.idle)){\
+&#x20;   const name=getReadyAnimation(ANIM.idle);\
+\
+&#x20;   if(name)playLoop(name);\
+\
+&#x20;   idleTimer=7+random()\*7;\
+&#x20; }\
+}\
+\
+/\* ==================== الكاميرا والماوس ==================== \*/\
+\
+let yaw=0;\
+let pitch=.25;\
+let distance=12;\
+let lastMouseX=null;\
+\
+window\.addEventListener('mousemove',e=>{\
+&#x20; if(lastMouseX===null){\
+&#x20;   lastMouseX=e.clientX;\
+&#x20;   return;\
+&#x20; }\
+\
+&#x20; const mouseMovement=e.clientX-lastMouseX;\
+\
+&#x20; /\* الماوس يمين = الكاميرا تلف يمين \*/\
+&#x20; /\* الماوس شمال = الكاميرا تلف شمال \*/\
+&#x20; yaw+=mouseMovement\*.006;\
+\
+&#x20; lastMouseX=e.clientX;\
+});\
+\
+renderer.domElement.addEventListener('wheel',e=>{\
+&#x20; distance=Math.max(6,Math.min(25,distance+e.deltaY\*.012));\
+});\
+\
+/\* ==================== الحركة والتصادم ==================== \*/\
+\
+const clock=new THREE.Clock();\
+\
+function animate(){\
+&#x20; requestAnimationFrame(animate);\
+\
+&#x20; const dt=Math.min(clock.getDelta(),.04);\
+\
+&#x20; readGamepad();\
+\
+&#x20; const forward=\
+&#x20;   (keys.KeyW||keys.ArrowUp?1:0)\
+&#x20;   -(keys.KeyS||keys.ArrowDown?1:0)\
+&#x20;   -joyY+\
+&#x20;   gamepadForward;\
+\
+&#x20; const side=\
+&#x20;   (keys.KeyD||keys.ArrowRight?1:0)\
+&#x20;   -(keys.KeyA||keys.ArrowLeft?1:0)\
+&#x20;   +joyX+\
+&#x20;   gamepadSide;\
+\
+&#x20; const len=Math.hypot(forward,side);\
+\
+&#x20; isMoving=len>.12;\
+&#x20; player.userData.isMoving=isMoving;\
+\
+&#x20; if(len>.05){\
+&#x20;   const f=forward/len;\
+&#x20;   const s=side/len;\
+\
+&#x20;   /\* اتجاه الحركة \*/\
+&#x20;   const dx=Math.sin(yaw)\*f+Math.cos(yaw)\*s;\
+&#x20;   const dz=Math.cos(yaw)\*f-Math.sin(yaw)\*s;\
+\
+&#x20;   const crouched=!!keys.KeyC||gamepadCrouchToggle;\
+&#x20;   const running=!!keys.KeyR||gamepadRunHold;\
+&#x20;   const speed=(crouched?4.5:(running?14:9))\*dt;\
+\
+&#x20;   const nx=player.position.x+dx\*speed;\
+&#x20;   const nz=player.position.z+dz\*speed;\
+\
+&#x20;   if(Math.abs(nx)<205&&!blocked(nx,player.position.z)){\
+&#x20;     player.position.x=nx;\
+&#x20;   }\
+\
+&#x20;   if(Math.abs(nz)<205&&!blocked(player.position.x,nz)){\
+&#x20;     player.position.z=nz;\
+&#x20;   }\
+\
+&#x20;   const newRotation=Math.atan2(dx,dz);\
+\
+&#x20;   const rotationDifference=Math.atan2(\
+&#x20;     Math.sin(newRotation-player.rotation.y),\
+&#x20;     Math.cos(newRotation-player.rotation.y)\
+&#x20;   );\
+\
+&#x20;   if(\
+&#x20;     Math.abs(rotationDifference)>2.4&&\
+&#x20;     grounded&&\
+&#x20;     !oneShotPlaying&&\
+&#x20;     !isGuarding\
+&#x20;   ){\
+&#x20;     const turn=getReadyAnimation(ANIM.turn);\
+&#x20;     if(turn)playOneShot(turn);\
+&#x20;   }\
+\
+&#x20;   player.rotation.y=newRotation;\
+&#x20; }\
+\
+&#x20; /\* الأنالوج اليمين يحرك الكاميرا \*/\
+&#x20; yaw+=gamepadLookX\*dt\*settings.lookSpeed;\
+\
+&#x20; pitch+=gamepadLookY\*dt\*(settings.lookSpeed\*.72);\
+&#x20; pitch=Math.max(-.35,Math.min(.8,pitch));\
+\
+&#x20; /\* القفز \*/\
+&#x20; if(!grounded){\
+&#x20;   player.position.y+=jumpVelocity\*dt;\
+&#x20;   jumpVelocity-=22\*dt;\
+\
+&#x20;   if(player.position.y<=0){\
+&#x20;     player.position.y=0;\
+&#x20;     jumpVelocity=0;\
+&#x20;     grounded=true;\
+&#x20;     player.userData.isJumping=false;\
+&#x20;   }\
+&#x20; }\
+\
+&#x20; updateGuardState();\
+&#x20; updateAnimationState(dt,forward,side);\
+\
+&#x20; if(mixer){\
+&#x20;   mixer.update(dt);\
+&#x20; }\
+\
+&#x20; /\* حركة وهج الحماية الأصفر \*/\
+&#x20; if(aura.visible){\
+&#x20;   const pulse=1+Math.sin(performance.now()\*.006)\*.035;\
+\
+&#x20;   aura.rotation.y+=dt\*1.1;\
+&#x20;   aura.scale.setScalar(pulse);\
+\
+&#x20;   auraRing1.rotation.z+=dt\*.8;\
+&#x20;   auraRing2.rotation.z-=dt\*.65;\
+\
+&#x20;   auraMaterial.opacity=.35+Math.sin(performance.now()\*.005)\*.12;\
+&#x20; }\
+\
+&#x20; /\* تأثير الطاقة البصري \*/\
+&#x20; if(energyTimer>0){\
+&#x20;   energyTimer-=dt;\
+\
+&#x20;   const progress=1-Math.max(0,energyTimer)/.85;\
+\
+&#x20;   energyGroup.visible=true;\
+&#x20;   energySphere.scale.setScalar(.3+progress\*1.5);\
+&#x20;   energyRing.scale.setScalar(.3+progress\*1.3);\
+&#x20;   energyGroup.rotation.y+=dt\*3;\
+&#x20;   energyRing.rotation.z+=dt\*2;\
+&#x20;   energyMaterial.opacity=Math.max(0,1-progress);\
+\
+&#x20;   if(energyTimer<=0){\
+&#x20;     energyGroup.visible=false;\
+&#x20;   }\
+&#x20; }\
+\
+&#x20; const target=new THREE.Vector3(\
+&#x20;   player.position.x,\
+&#x20;   2.4+player.position.y,\
+&#x20;   player.position.z\
+&#x20; );\
+\
+&#x20; const cx=target.x-Math.sin(yaw)\*Math.cos(pitch)\*distance;\
+&#x20; const cz=target.z-Math.cos(yaw)\*Math.cos(pitch)\*distance;\
+&#x20; const cy=target.y+Math.sin(pitch)\*distance+2.5;\
+\
+&#x20; camera.position.lerp(new THREE.Vector3(cx,cy,cz),.13);\
+&#x20; camera.lookAt(target);\
+\
+&#x20; renderer.render(scene,camera);\
+}\
+\
+animate();\
+\
+addEventListener('resize',()=>{\
+&#x20; camera.aspect=innerWidth/innerHeight;\
+&#x20; camera.updateProjectionMatrix();\
+&#x20; renderer.setSize(innerWidth,innerHeight);\
+});\
+\</script>\
+\</body>\
+\</html>\`;\
+\
+export default {\
+&#x20; async fetch(request) {\
+&#x20;   return new Response(HTML, {\
+&#x20;     headers: {\
+&#x20;       "content-type": "text/html;charset=UTF-8",\
+&#x20;       "cache-control": "no-cache"\
+&#x20;     }\
+&#x20;   });\
+&#x20; }\
+};
